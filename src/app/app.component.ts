@@ -37,7 +37,7 @@ interface Booking {
         <aside class="sidebar"><div class="admin-brand"><span>A</span><div><strong>Bavadekar</strong><small>ADMIN PORTAL</small></div></div><nav><button class="active"><span>▦</span>Bookings</button></nav><button class="logout" type="button" (click)="logout()">Sign out</button></aside>
         <section class="workspace"><header><div><p>OVERVIEW</p><h1>Bookings</h1></div><div class="admin-profile"><span>{{ sessionUser.email?.charAt(0)?.toUpperCase?.() || 'A' }}</span><div><strong>Administrator</strong><small>{{ sessionUser.email }}</small></div></div></header>
           <div class="stats"><article><span>All bookings</span><strong>{{ bookings.length }}</strong></article><article><span>Pending</span><strong>{{ countStatus('pending') }}</strong></article><article><span>Confirmed</span><strong>{{ countStatus('confirmed') }}</strong></article><article><span>Cancelled</span><strong>{{ countStatus('cancelled') }}</strong></article><article><span>Today</span><strong>{{ countToday() }}</strong></article></div>
-          <section class="table-card"><div class="table-toolbar"><div><h2>Booking records</h2><p>{{ filteredBookings.length }} entries</p></div><div class="filters"><input type="search" [(ngModel)]="searchText" (ngModelChange)="applyFilters()" placeholder="Search name, phone or ID"><select [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()"><option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select><button type="button" (click)="loadBookings()" [disabled]="loading">Refresh</button></div></div>
+          <section class="table-card"><div class="table-toolbar"><div><h2>Booking records</h2><p>{{ filteredBookings.length }} entries</p></div><div class="filters"><input type="search" [(ngModel)]="searchText" (ngModelChange)="applyFilters()" placeholder="Search name, phone or ID"><select [(ngModel)]="statusFilter" (ngModelChange)="applyFilters()" aria-label="Filter by booking status"><option value="all">All statuses</option><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select><label class="date-filter"><span>Visit date</span><input type="date" [(ngModel)]="visitDateFilter" (ngModelChange)="applyFilters()" aria-label="Filter by visit date"></label><button type="button" (click)="clearFilters()">Clear</button><button type="button" (click)="loadBookings()" [disabled]="loading">Refresh</button></div></div>
             @if (loading) { <div class="table-state">Loading bookings...</div> } @else if (!filteredBookings.length) { <div class="table-state"><strong>No bookings found</strong><span>Try another search or status filter.</span></div> } @else {
               <div class="table-wrap"><table><thead><tr><th>Booking</th><th>Guest</th><th>Package</th><th>Visit date</th><th>Guests</th><th>Payment</th><th>Amount</th><th>Status</th></tr></thead><tbody>@for (booking of filteredBookings; track booking.id) { <tr><td><strong>{{ booking.booking_id }}</strong><small>{{ formatDate(booking.created_at) }}</small></td><td><strong>{{ booking.full_name }}</strong><small>{{ booking.phone }}</small></td><td><strong>{{ booking.package_name }}</strong><small>{{ booking.school_category || 'Standard' }}</small></td><td><strong>{{ formatVisitDate(booking.visit_date) }}</strong></td><td>{{ booking.guests }}</td><td><span class="payment-mode" [class.online]="booking.payment_mode === 'online'">{{ booking.payment_mode }}</span>@if (booking.payment_screenshot_url) { <a [href]="booking.payment_screenshot_url" target="_blank">View proof</a> }</td><td><strong>₹{{ booking.total_amount }}</strong></td><td><select class="status-select" [value]="booking.status" (change)="updateStatus(booking, $any($event.target).value)"><option value="pending">Pending</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></select></td></tr> }</tbody></table></div>
             }
@@ -58,6 +58,7 @@ export class AppComponent {
   loading = false;
   searchText = '';
   statusFilter = 'all';
+  visitDateFilter = '';
   bookings: Booking[] = [];
   filteredBookings: Booking[] = [];
 
@@ -103,9 +104,17 @@ export class AppComponent {
     const text = this.searchText.trim().toLowerCase();
     this.filteredBookings = this.bookings.filter((booking) => {
       const matchesStatus = this.statusFilter === 'all' || booking.status === this.statusFilter;
+      const matchesDate = !this.visitDateFilter || booking.visit_date === this.visitDateFilter;
       const matchesText = !text || [booking.booking_id, booking.full_name, booking.phone, booking.package_name].some((value) => value?.toLowerCase().includes(text));
-      return matchesStatus && matchesText;
+      return matchesStatus && matchesDate && matchesText;
     });
+  }
+
+  clearFilters(): void {
+    this.searchText = '';
+    this.statusFilter = 'all';
+    this.visitDateFilter = '';
+    this.applyFilters();
   }
 
   async updateStatus(booking: Booking, status: 'pending' | 'confirmed' | 'cancelled'): Promise<void> {
